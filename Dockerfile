@@ -40,9 +40,13 @@ COPY --from=builder /root/.local /home/appuser/.local
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini .
+COPY scripts ./scripts
 
-# Make sure scripts in .local are usable
-ENV PATH=/home/appuser/.local/bin:$PATH
+# Make sure scripts in .local are usable. PYTHONPATH lets scripts run
+# from subdirectories (e.g. `python scripts/seed_species.py`) import the
+# `app` package the same way uvicorn does.
+ENV PATH=/home/appuser/.local/bin:$PATH \
+    PYTHONPATH=/app
 
 # Models dir is intentionally writable at runtime (trained models land here).
 RUN mkdir -p /app/models && chown -R appuser:appuser /app/models
