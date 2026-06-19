@@ -7,17 +7,21 @@ from sqlalchemy.pool import NullPool, QueuePool
 
 from app.core.config import settings
 
-# Create async engine with connection pooling
-# Use NullPool for testing, QueuePool for production
-engine = create_async_engine(
-    str(settings.DATABASE_URL),
-    echo=settings.DEBUG,
-    future=True,
-    pool_pre_ping=True,  # Verify connections before using
-    pool_size=settings.DATABASE_POOL_SIZE,
-    max_overflow=settings.DATABASE_MAX_OVERFLOW,
-    poolclass=QueuePool if settings.is_production else NullPool,
-)
+# Create async engine with connection pooling.
+# QueuePool only accepts pool_size/max_overflow — NullPool rejects them, so
+# build kwargs conditionally on the pool class.
+_pool_class = QueuePool if settings.is_production else NullPool
+_engine_kwargs: dict = {
+    "echo": settings.DEBUG,
+    "future": True,
+    "pool_pre_ping": True,
+    "poolclass": _pool_class,
+}
+if _pool_class is QueuePool:
+    _engine_kwargs["pool_size"] = settings.DATABASE_POOL_SIZE
+    _engine_kwargs["max_overflow"] = settings.DATABASE_MAX_OVERFLOW
+
+engine = create_async_engine(str(settings.DATABASE_URL), **_engine_kwargs)
 
 # Create async session factory
 AsyncSessionLocal = async_sessionmaker(

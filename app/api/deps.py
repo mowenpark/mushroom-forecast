@@ -23,17 +23,18 @@ async def get_redis() -> AsyncGenerator[Optional[redis.Redis], None]:
         return
 
     if _redis_client is None:
-        _redis_client = redis.from_url(
-            str(settings.REDIS_URL),
-            encoding="utf-8",
-            decode_responses=True,
-        )
+        try:
+            _redis_client = redis.from_url(
+                str(settings.REDIS_URL),
+                encoding="utf-8",
+                decode_responses=True,
+            )
+        except Exception:
+            # Fail open: caching is best-effort.
+            yield None
+            return
 
-    try:
-        yield _redis_client
-    except Exception:
-        # If Redis fails, continue without caching
-        yield None
+    yield _redis_client
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
