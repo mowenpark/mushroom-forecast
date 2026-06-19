@@ -1,12 +1,13 @@
 """Observation API endpoints."""
 
 import math
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
-from sqlalchemy import select, func, and_, or_
+from sqlalchemy import select, func, and_, or_, cast
 from sqlalchemy.ext.asyncio import AsyncSession
-from geoalchemy2.functions import ST_MakePoint, ST_SetSRID, ST_DWithin
+from geoalchemy2 import Geometry
 from geoalchemy2.shape import to_shape
 
 from app.api.deps import get_db_session
@@ -32,8 +33,8 @@ async def list_observations(
     species_id: Optional[int] = Query(None, gt=0),
     species_name: Optional[str] = Query(None, min_length=1),
     bbox: Optional[str] = Query(None, description="Bounding box: west,south,east,north"),
-    start_date: Optional[str] = Query(None),
-    end_date: Optional[str] = Query(None),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
     source: Optional[str] = Query(None, pattern="^(inaturalist|gbif|manual)$"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
@@ -66,16 +67,19 @@ async def list_observations(
     if bbox:
         try:
             west, south, east, north = [float(x) for x in bbox.split(",")]
-            # Create bounding box filter using PostGIS
-            bbox_filter = and_(
-                func.ST_X(ObservationModel.location) >= west,
-                func.ST_X(ObservationModel.location) <= east,
-                func.ST_Y(ObservationModel.location) >= south,
-                func.ST_Y(ObservationModel.location) <= north
-            )
-            filters.append(bbox_filter)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid bounding box format")
+        # location is a Geography column; cast to Geometry so ST_X/ST_Y
+        # work portably across PostGIS versions.
+        loc_geom = cast(ObservationModel.location, Geometry)
+        filters.append(
+            and_(
+                func.ST_X(loc_geom) >= west,
+                func.ST_X(loc_geom) <= east,
+                func.ST_Y(loc_geom) >= south,
+                func.ST_Y(loc_geom) <= north,
+            )
+        )
 
     if start_date:
         filters.append(ObservationModel.observed_date >= start_date)
@@ -84,7 +88,9 @@ async def list_observations(
         filters.append(ObservationModel.observed_date <= end_date)
 
     if source:
-        filters.append(ObservationModel.source == source)
+        # Stored enum values use uppercase names (INATURALIST/GBIF/MANUAL).
+        # Convert the lowercase query value to the enum member before comparing.
+        filters.append(ObservationModel.source == ObservationSource(source))
 
     if filters:
         query = query.where(and_(*filters))

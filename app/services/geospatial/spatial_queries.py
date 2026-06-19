@@ -1,15 +1,31 @@
 """PostGIS spatial query utilities."""
 
 from typing import List, Tuple, Optional
-from sqlalchemy import select, func
+
+import numpy as np
+from sqlalchemy import select, func, cast
 from sqlalchemy.ext.asyncio import AsyncSession
-from geoalchemy2.functions import ST_MakePoint, ST_SetSRID, ST_DWithin, ST_Distance, ST_X, ST_Y
+from geoalchemy2 import Geography, Geometry
+from geoalchemy2.functions import ST_MakePoint, ST_SetSRID, ST_DWithin, ST_Distance
 
 from app.models.database.observation import Observation
 from app.models.database.weather import WeatherData
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _as_geography(longitude: float, latitude: float):
+    """Build a SRID-4326 geography point usable in ST_DWithin (meters)."""
+    return cast(
+        ST_SetSRID(ST_MakePoint(longitude, latitude), 4326),
+        Geography(srid=4326),
+    )
+
+
+def _location_as_geometry(column):
+    """Cast a Geography column to Geometry so ST_X / ST_Y work portably."""
+    return cast(column, Geometry)
 
 
 class SpatialQueryService:
@@ -34,11 +50,12 @@ class SpatialQueryService:
         """
         west, south, east, north = bbox
 
+        loc_geom = _location_as_geometry(Observation.location)
         query = select(Observation).where(
-            (func.ST_X(Observation.location) >= west) &
-            (func.ST_X(Observation.location) <= east) &
-            (func.ST_Y(Observation.location) >= south) &
-            (func.ST_Y(Observation.location) <= north)
+            (func.ST_X(loc_geom) >= west)
+            & (func.ST_X(loc_geom) <= east)
+            & (func.ST_Y(loc_geom) >= south)
+            & (func.ST_Y(loc_geom) <= north)
         )
 
         if species_id:
@@ -68,7 +85,7 @@ class SpatialQueryService:
         Returns:
             List of observations
         """
-        point = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)
+        point = _as_geography(longitude, latitude)
 
         query = select(Observation).where(
             ST_DWithin(Observation.location, point, radius_meters)
@@ -101,14 +118,14 @@ class SpatialQueryService:
         Returns:
             Nearest weather data or None
         """
-        point = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)
+        point = _as_geography(longitude, latitude)
 
         query = select(
             WeatherData,
-            ST_Distance(WeatherData.location, point).label("distance")
+            ST_Distance(WeatherData.location, point).label("distance"),
         ).where(
-            (WeatherData.date == date_value) &
-            (ST_DWithin(WeatherData.location, point, max_distance_meters))
+            (WeatherData.date == date_value)
+            & (ST_DWithin(WeatherData.location, point, max_distance_meters))
         ).order_by("distance").limit(1)
 
         result = await db.execute(query)
@@ -168,7 +185,3 @@ class SpatialQueryService:
         )
 
         return grid_points
-
-
-# Numpy import for grid generation
-import numpy as np

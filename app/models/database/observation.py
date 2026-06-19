@@ -1,9 +1,9 @@
 """Observation database model for mushroom sightings."""
 
-from datetime import datetime
+from datetime import datetime, date as date_
 from typing import TYPE_CHECKING
 
-from sqlalchemy import String, Integer, DateTime, Date, ForeignKey, Index, Enum
+from sqlalchemy import String, Integer, Float, DateTime, Date, ForeignKey, Index, Enum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from geoalchemy2 import Geography
 import enum
@@ -37,7 +37,7 @@ class Observation(Base):
     )
 
     # Temporal data
-    observed_date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True)
+    observed_date: Mapped[date_] = mapped_column(Date, nullable=False, index=True)
 
     # Source tracking
     source: Mapped[ObservationSource] = mapped_column(
@@ -48,7 +48,7 @@ class Observation(Base):
     external_id: Mapped[str] = mapped_column(String(100), nullable=True)  # ID from external API
 
     # Data quality
-    coordinate_uncertainty_meters: Mapped[float] = mapped_column(Integer, nullable=True)
+    coordinate_uncertainty_meters: Mapped[float] = mapped_column(Float, nullable=True)
     quality_grade: Mapped[str] = mapped_column(String(50), nullable=True)  # e.g., "research", "casual"
 
     # Additional metadata

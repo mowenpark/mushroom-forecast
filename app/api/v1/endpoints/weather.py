@@ -3,8 +3,9 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, cast
 from sqlalchemy.ext.asyncio import AsyncSession
+from geoalchemy2 import Geography
 from geoalchemy2.functions import ST_MakePoint, ST_SetSRID, ST_DWithin
 from geoalchemy2.shape import to_shape
 
@@ -32,15 +33,18 @@ async def get_weather_data(
     Searches within radius_meters of the specified coordinates.
     """
 
-    # Create point for location query
-    point = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)
+    # WeatherModel.location is Geography; ST_DWithin needs both args as the
+    # same type for meter-based radius. Cast the query point to Geography.
+    point = cast(
+        ST_SetSRID(ST_MakePoint(longitude, latitude), 4326),
+        Geography(srid=4326),
+    )
 
-    # Build query
     query = select(WeatherModel).where(
         and_(
             ST_DWithin(WeatherModel.location, point, radius_meters),
             WeatherModel.date >= start_date,
-            WeatherModel.date <= end_date
+            WeatherModel.date <= end_date,
         )
     ).order_by(WeatherModel.date)
 

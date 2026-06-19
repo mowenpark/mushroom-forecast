@@ -1,6 +1,6 @@
 """Weather data database model."""
 
-from datetime import datetime
+from datetime import datetime, date as date_
 
 from sqlalchemy import String, Integer, Float, DateTime, Date, Index, CheckConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,7 +23,7 @@ class WeatherData(Base):
     )
 
     # Temporal data - daily aggregation
-    date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True)
+    date: Mapped[date_] = mapped_column(Date, nullable=False, index=True)
 
     # Temperature data (Celsius)
     temperature_mean_c: Mapped[float] = mapped_column(Float, nullable=True)
