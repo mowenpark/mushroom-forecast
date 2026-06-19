@@ -1,5 +1,7 @@
 """Common schemas used across the application."""
 
+from typing import Optional
+
 from pydantic import BaseModel
 
 
@@ -14,10 +16,10 @@ class HealthCheck(BaseModel):
 class ErrorResponse(BaseModel):
     """Error response schema."""
     detail: str
-    error_code: str = None
+    error_code: Optional[str] = None
 
 
 class MessageResponse(BaseModel):
     """Generic message response."""
     message: str
-    task_id: str = None
+    task_id: Optional[str] = None

@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 from app.main import app
 from app.db.base import Base
 from app.db.session import get_db
+from app.api.deps import get_db_session
 from app.core.config import settings
 
 # Test database URL
@@ -63,7 +64,11 @@ def client(db_session: AsyncSession) -> TestClient:
     async def override_get_db():
         yield db_session
 
+    # Routes depend on get_db_session (from app.api.deps), which calls
+    # get_db() directly rather than receiving it via Depends. Override the
+    # actual dependency the routes use so the test session is honored.
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_db_session] = override_get_db
 
     with TestClient(app) as test_client:
         yield test_client

@@ -41,22 +41,25 @@ class OpenMeteoClient:
         Returns:
             List of daily weather data dictionaries
         """
-        # Open-Meteo free API parameters
+        # Open-Meteo expects `daily` as a comma-separated string. Passing a
+        # Python list serializes to repeated `daily=...&daily=...` params which
+        # the API rejects.
+        daily_parameters = [
+            "temperature_2m_mean",
+            "temperature_2m_min",
+            "temperature_2m_max",
+            "precipitation_sum",
+            "relative_humidity_2m_mean",
+            "soil_moisture_0_to_1cm_mean",
+            "cloudcover_mean",
+            "windspeed_10m_mean",
+        ]
         params = {
             "latitude": latitude,
             "longitude": longitude,
             "start_date": start_date.isoformat(),
             "end_date": end_date.isoformat(),
-            "daily": [
-                "temperature_2m_mean",
-                "temperature_2m_min",
-                "temperature_2m_max",
-                "precipitation_sum",
-                "relative_humidity_2m_mean",
-                "soil_moisture_0_to_1cm_mean",
-                "cloudcover_mean",
-                "windspeed_10m_mean",
-            ],
+            "daily": ",".join(daily_parameters),
             "timezone": "UTC",
         }
 
@@ -128,18 +131,19 @@ class OpenMeteoClient:
         Returns:
             List of daily forecast dictionaries
         """
+        daily_parameters = [
+            "temperature_2m_mean",
+            "temperature_2m_min",
+            "temperature_2m_max",
+            "precipitation_sum",
+            "relative_humidity_2m_mean",
+            "cloudcover_mean",
+            "windspeed_10m_mean",
+        ]
         params = {
             "latitude": latitude,
             "longitude": longitude,
-            "daily": [
-                "temperature_2m_mean",
-                "temperature_2m_min",
-                "temperature_2m_max",
-                "precipitation_sum",
-                "relative_humidity_2m_mean",
-                "cloudcover_mean",
-                "windspeed_10m_mean",
-            ],
+            "daily": ",".join(daily_parameters),
             "forecast_days": min(days, 16),
             "timezone": "UTC",
         }

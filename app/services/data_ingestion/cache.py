@@ -13,9 +13,18 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 
+# kwargs whose values are live service objects (Redis client, DB session
+# etc.) — their repr is non-deterministic (memory addresses) so they must
+# be excluded from cache key generation.
+_NON_KEY_KWARGS = frozenset({"redis_client", "db", "session", "db_session"})
+
+
 def generate_cache_key(*args, **kwargs) -> str:
-    """Generate a cache key from arguments."""
-    key_data = json.dumps({"args": args, "kwargs": kwargs}, sort_keys=True, default=str)
+    """Generate a cache key from arguments, excluding live service objects."""
+    stable_kwargs = {k: v for k, v in kwargs.items() if k not in _NON_KEY_KWARGS}
+    key_data = json.dumps(
+        {"args": args, "kwargs": stable_kwargs}, sort_keys=True, default=str
+    )
     return hashlib.md5(key_data.encode()).hexdigest()
 
 
