@@ -5,6 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import AsyncSessionLocal
 from app.models.database.species import Species
+# Import all models so SQLAlchemy can resolve cross-table relationships
+# (Species references Observation/Prediction via string-name relationships).
+from app.models.database import observation as _observation  # noqa: F401
+from app.models.database import prediction as _prediction  # noqa: F401
 from app.core.logging import configure_logging, get_logger
 
 configure_logging()
