@@ -30,20 +30,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Create non-root user for security
 RUN useradd -m -u 1000 appuser
 
-# Copy Python dependencies from builder into appuser's home (the `--user`
-# install in the builder stage targets the running user's home; copy to
-# the runtime user's home so the binaries are actually readable here).
-COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
+# Copy Python dependencies from builder into appuser's home. Leave files
+# root-owned and world-readable (pip --user installs files 0644/0755 by
+# default) so the appuser process can import and execute them but cannot
+# overwrite them — a runtime RCE on appuser then can't tamper with deps.
+COPY --from=builder /root/.local /home/appuser/.local
 
-# Copy application code
-COPY --chown=appuser:appuser app ./app
-COPY --chown=appuser:appuser alembic ./alembic
-COPY --chown=appuser:appuser alembic.ini .
+# Copy application code root-owned for the same defense-in-depth reason.
+COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini .
 
 # Make sure scripts in .local are usable
 ENV PATH=/home/appuser/.local/bin:$PATH
 
-# Create models directory
+# Models dir is intentionally writable at runtime (trained models land here).
 RUN mkdir -p /app/models && chown -R appuser:appuser /app/models
 
 USER appuser
